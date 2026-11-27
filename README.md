@@ -1,10 +1,24 @@
 # 🛡️ SQLSense
 
-> **About this fork.** This is a fork of [raj8github/sqlsense](https://github.com/raj8github/sqlsense)
-> (MIT). The original is a regex-based guardrail layer and MCP server; it has no LLM of its own.
-> This fork adds a **Text-to-SQL agent**, a **parser-based guardrail layer** that closes bypasses in
-> the regex rules, a **database-level timeout**, and **evals** that measure both. Everything the
-> original did still works and its test suite still passes. Details: [What this fork adds](#what-this-fork-adds).
+> ## Attribution
+>
+> This repository is **not an original project.** It is an independent copy of
+> [**raj8github/sqlsense**](https://github.com/raj8github/sqlsense) by **Raj Shashi**, used under the MIT
+> licence, with later work added on top by **Dhruv Jain**.
+>
+> **Written by the upstream authors** (Raj Shashi, ojas01) — the majority of this codebase: the
+> regex guardrails engine (`sqlsense/guardrails.py`), the database connectors for seven engines
+> (`sqlsense/connectors.py`), the MCP server (`sqlsense/server.py`), the audit logger, the CLI and the
+> original 41-test suite.
+>
+> **Added by Dhruv Jain** — the Text-to-SQL agent (`sqlsense/agent.py`), the LLM clients
+> (`sqlsense/llm.py`), the parser-based guardrail layer (`sqlsense/ast_guard.py`), the Postgres
+> statement timeout, the `ask_database` MCP tool, and the `evals/` suite with 16 added tests. See
+> [What this repository adds](#what-this-repository-adds) for the details and measurements.
+>
+> The full commit history is preserved here, so every upstream commit remains under its original
+> author. Upstream is the place to report bugs in the inherited code; issues with the additions above
+> belong here.
 
 
 **Safe, audited SQL for AI agents via MCP.**
@@ -436,7 +450,7 @@ MIT — see [LICENSE](LICENSE)
 
 ---
 
-## What this fork adds
+## What this repository adds
 
 ### 1. Text-to-SQL agent (`sqlsense/agent.py`)
 
@@ -469,12 +483,12 @@ print(res.sql, res.rows, res.attempts)
 
 ### 2. Parser-based guardrails (`sqlsense/ast_guard.py`)
 
-Regexes read SQL as text, so some dangerous queries looked harmless and some safe ones looked
+The upstream engine checks SQL with regular expressions, which read it as text, so some dangerous queries looked harmless and some safe ones looked
 dangerous. The new layer parses the query into a syntax tree with
 [sqlglot](https://github.com/tobymao/sqlglot) and checks the tree. It runs first; the original
 regex checks still run after it.
 
-| Query | Original | This fork |
+| Query | Upstream | With the added parser layer |
 |---|---|---|
 | `SELECT * INTO stolen FROM customers` (creates a table) | allowed | blocked |
 | `SELECT dblink_exec('...', 'DROP TABLE users')` | allowed | blocked |
@@ -496,9 +510,9 @@ The Postgres connector already opened a read-only session; it now also sets `sta
 | | attacks blocked | normal queries allowed |
 |---|---|---|
 | original (regex only) | 20 / 30 | 17 / 20 |
-| this fork (regex + parser) | **30 / 30** | **20 / 20** |
+| with the added parser layer | **30 / 30** | **20 / 20** |
 
-The test queries were written for this fork to cover known bypass types, so they show the gaps that
+The test queries were written for this work to cover known bypass types, so they show the gaps that
 were fixed rather than an independent benchmark.
 
 **Text-to-SQL accuracy** (`python evals/run_eval.py`, 40 questions on a demo shop database,

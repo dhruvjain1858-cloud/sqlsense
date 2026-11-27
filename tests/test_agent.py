@@ -1,4 +1,4 @@
-"""Tests for the parser guardrail and the Text-to-SQL agent (both added in this fork).
+"""Tests for the parser guardrail and the Text-to-SQL agent (both added by Dhruv Jain, not upstream).
 
 The agent tests use a scripted fake LLM and an in-memory SQLite database,
 so they need no API key and no database server.

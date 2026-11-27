@@ -226,7 +226,7 @@ class PostgreSQLConnector(BaseConnector):
         )
         if readonly:
             self._conn.set_session(readonly=True, autocommit=True)
-        # Second line of defence (added in this fork): even if a slow query slips past
+        # Second line of defence (added by Dhruv Jain, not upstream): even if a slow query slips past
         # the guardrails, Postgres itself cancels it after this many milliseconds.
         if statement_timeout_ms:
             with self._conn.cursor() as cur:

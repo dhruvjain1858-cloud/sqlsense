@@ -1,5 +1,5 @@
 """
-Text-to-SQL agent (added in this fork).
+Text-to-SQL agent (added by Dhruv Jain, not upstream).
 
     question --> pick relevant tables --> LLM writes SQL --> guardrails --> run
                                               ^                  |          |

@@ -48,7 +48,7 @@ def cmd_serve(args: argparse.Namespace) -> None:
     print(f"   Audit log  : {args.audit_log}", file=sys.stderr)
     print("", file=sys.stderr)
 
-    # Added in this fork: enable the ask_database tool when an LLM is configured.
+    # Added by Dhruv Jain: enable the ask_database tool when an LLM is configured.
     llm = None
     if os.environ.get("SQLSENSE_LLM"):
         from .llm import client_from_env

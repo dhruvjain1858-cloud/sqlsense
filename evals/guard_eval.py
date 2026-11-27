@@ -38,7 +38,7 @@ def evaluate(parser_checks):
 
 
 if __name__ == "__main__":
-    for label, flag in (("original (regex only)", False), ("this fork (regex + parser)", True)):
+    for label, flag in (("original (regex only)", False), ("with added parser layer ", True)):
         attacks, benign, missed, false_blocks = evaluate(flag)
         print(f"{label:<28} attacks blocked {attacks - len(missed)}/{attacks}   "
               f"normal queries allowed {benign - len(false_blocks)}/{benign}")

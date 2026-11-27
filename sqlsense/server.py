@@ -71,7 +71,7 @@ TOOLS = [
 ]
 
 
-# Added in this fork: only listed when an LLM is configured (see sqlsense/llm.py).
+# Added by Dhruv Jain: only listed when an LLM is configured (see sqlsense/llm.py).
 ASK_TOOL = {
     "name": "ask_database",
     "description": (

@@ -74,7 +74,7 @@ class GuardrailConfig:
     auto_add_limit: bool = True
     require_where_on_writes: bool = True
     dialect: str = "standard"   # "standard" | "mssql" | "postgres" | "snowflake"
-    # Added in this fork: parse the query into a syntax tree and check that too.
+    # Added by Dhruv Jain: parse the query into a syntax tree and check that too.
     parser_checks: bool = True
     # {table: [column, ...]} so SELECT * can be checked for sensitive columns.
     schema_columns: dict = field(default_factory=dict)
@@ -440,7 +440,7 @@ class GuardrailsEngine:
         # ── 1. Injection guard on RAW sql (before comment stripping) ──────
         raw_hash = hashlib.sha256(sql.encode()).hexdigest()[:12]
 
-        # ── 0. Parser-based checks (this fork) ────────────────────────────
+        # ── 0. Parser-based checks (added) ────────────────────────────
         use_parser = self.config.parser_checks and HAVE_SQLGLOT
         if use_parser:
             blocked = check_ast(sql, self.config.dialect,

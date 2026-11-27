@@ -1,5 +1,5 @@
 """
-Parser-based guardrail layer (added in this fork).
+Parser-based guardrail layer (added by Dhruv Jain, not upstream).
 
 The original guardrails use regular expressions. Regexes see SQL as text, so
 they miss dangerous queries that look harmless (SELECT ... INTO, dblink_exec,

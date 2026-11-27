@@ -1,5 +1,5 @@
 """
-Minimal LLM clients (added in this fork). Standard library only.
+Minimal LLM clients (added by Dhruv Jain, not upstream). Standard library only.
 
 OpenAICompatible works with OpenAI, Groq, Together, OpenRouter and a local
 Ollama server, because they all speak the same /chat/completions API.
