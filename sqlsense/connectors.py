@@ -209,7 +209,7 @@ class PostgreSQLConnector(BaseConnector):
     Passwords with special characters are handled automatically.
     """
 
-    def __init__(self, dsn: str, readonly: bool = True):
+    def __init__(self, dsn: str, readonly: bool = True, statement_timeout_ms: int = 5000):
         try:
             import psycopg2
             import psycopg2.extras
@@ -226,6 +226,13 @@ class PostgreSQLConnector(BaseConnector):
         )
         if readonly:
             self._conn.set_session(readonly=True, autocommit=True)
+        # Second line of defence (added in this fork): even if a slow query slips past
+        # the guardrails, Postgres itself cancels it after this many milliseconds.
+        if statement_timeout_ms:
+            with self._conn.cursor() as cur:
+                cur.execute("SET statement_timeout = %s", (int(statement_timeout_ms),))
+            if not self._conn.autocommit:
+                self._conn.commit()
         self._extras = psycopg2.extras
 
     def execute(self, sql: str, params: Optional[dict] = None) -> QueryResult:
