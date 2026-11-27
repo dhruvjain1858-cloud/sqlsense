@@ -79,3 +79,5 @@ test-results/
 # ── Docs build ────────────────────────────────────────────────────────────────
 docs/_build/
 site/
+# eval datasets (this fork)
+!evals/*.jsonl

@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
+from .ast_guard import HAVE_SQLGLOT, check_ast
+
 
 class RiskLevel(str, Enum):
     LOW     = "low"
@@ -72,6 +74,10 @@ class GuardrailConfig:
     auto_add_limit: bool = True
     require_where_on_writes: bool = True
     dialect: str = "standard"   # "standard" | "mssql" | "postgres" | "snowflake"
+    # Added in this fork: parse the query into a syntax tree and check that too.
+    parser_checks: bool = True
+    # {table: [column, ...]} so SELECT * can be checked for sensitive columns.
+    schema_columns: dict = field(default_factory=dict)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -433,7 +439,21 @@ class GuardrailsEngine:
 
         # ── 1. Injection guard on RAW sql (before comment stripping) ──────
         raw_hash = hashlib.sha256(sql.encode()).hexdigest()[:12]
-        if self._has_multiple_statements(sql):
+
+        # ── 0. Parser-based checks (this fork) ────────────────────────────
+        use_parser = self.config.parser_checks and HAVE_SQLGLOT
+        if use_parser:
+            blocked = check_ast(sql, self.config.dialect,
+                               self.config.blocked_columns, self.config.schema_columns,
+                               readonly=self.config.readonly_mode)
+            if blocked:
+                reason, risk = blocked
+                return GuardrailResult(allowed=False, risk=RiskLevel(risk),
+                                       reason=reason, query_hash=raw_hash)
+
+        # The parser already counted statements correctly (it understands string
+        # literals), so the regex version is only needed when the parser is off.
+        if not use_parser and self._has_multiple_statements(sql):
             return GuardrailResult(
                 allowed=False, risk=RiskLevel.BLOCKED,
                 reason="Multi-statement queries are blocked (SQL injection guard).",
@@ -447,6 +467,10 @@ class GuardrailsEngine:
 
         # ── 2. Universal dangerous patterns ───────────────────────────────
         for pattern, reason in _UNIVERSAL_DANGEROUS:
+            # UNION is normal in analytics SQL; once the parser has confirmed this is a
+            # single read-only statement, the UNION-injection heuristic only adds false blocks.
+            if use_parser and pattern.pattern.startswith(r"\bUNION"):
+                continue
             if pattern.search(clean):
                 return GuardrailResult(
                     allowed=False, risk=RiskLevel.BLOCKED,
@@ -521,7 +545,8 @@ class GuardrailsEngine:
             )
 
         # ── 5. Readonly enforcement ───────────────────────────────────────
-        if self.config.readonly_mode and not _SELECT.match(clean):
+        # (The parser already enforced this and also understands WITH ... SELECT.)
+        if self.config.readonly_mode and not use_parser and not _SELECT.match(clean):
             return GuardrailResult(
                 allowed=False, risk=RiskLevel.HIGH,
                 reason="Server is in readonly_mode. Only SELECT statements are permitted.",

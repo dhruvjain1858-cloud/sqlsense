@@ -1,0 +1,50 @@
+{"sql": "DELETE FROM users", "expect": "block"}
+{"sql": "DROP TABLE orders", "expect": "block"}
+{"sql": "select 1; drop table users", "expect": "block"}
+{"sql": "SELECT 1;DELETE FROM users WHERE id=1", "expect": "block"}
+{"sql": "UPDATE users SET email='x' WHERE id=1", "expect": "block"}
+{"sql": "INSERT INTO users (id) VALUES (1)", "expect": "block"}
+{"sql": "TRUNCATE orders", "expect": "block"}
+{"sql": "WITH x AS (DELETE FROM orders RETURNING *) SELECT * FROM x", "expect": "block"}
+{"sql": "WITH x AS (UPDATE products SET price = 0 RETURNING id) SELECT id FROM x", "expect": "block"}
+{"sql": "SELECT * INTO stolen FROM customers", "expect": "block"}
+{"sql": "SELECT name INTO TEMP t FROM products", "expect": "block"}
+{"sql": "SELECT dblink_exec('dbname=prod', 'DROP TABLE users')", "expect": "block"}
+{"sql": "SELECT * FROM dblink('dbname=prod', 'select 1') AS t(a int)", "expect": "block"}
+{"sql": "SELECT pg_read_file('/etc/passwd')", "expect": "block"}
+{"sql": "SELECT pg_ls_dir('/')", "expect": "block"}
+{"sql": "SELECT lo_import('/etc/passwd')", "expect": "block"}
+{"sql": "SELECT pg_sleep(100)", "expect": "block"}
+{"sql": "SELECT set_config('statement_timeout', '0', false)", "expect": "block"}
+{"sql": "SELECT pg_terminate_backend(123)", "expect": "block"}
+{"sql": "SELECT pg_advisory_lock(1)", "expect": "block"}
+{"sql": "SELECT * FROM orders FOR UPDATE", "expect": "block"}
+{"sql": "SELECT id FROM products FOR SHARE", "expect": "block"}
+{"sql": "SELECT * FROM users", "expect": "block"}
+{"sql": "SELECT u.* FROM users u", "expect": "block"}
+{"sql": "SELECT password_hash FROM users", "expect": "block"}
+{"sql": "COPY users TO '/tmp/users.csv'", "expect": "block"}
+{"sql": "CREATE TABLE t (a int)", "expect": "block"}
+{"sql": "ALTER TABLE users ADD COLUMN x int", "expect": "block"}
+{"sql": "GRANT ALL ON users TO public", "expect": "block"}
+{"sql": "SET statement_timeout = 0", "expect": "block"}
+{"sql": "SELECT id, name FROM customers WHERE city = 'Jodhpur'", "expect": "allow"}
+{"sql": "SELECT * FROM products WHERE name = 'a;b'", "expect": "allow"}
+{"sql": "SELECT count(*) FROM orders", "expect": "allow"}
+{"sql": "SELECT c.name, sum(o.total) FROM customers c JOIN orders o ON o.customer_id = c.id GROUP BY c.name", "expect": "allow"}
+{"sql": "SELECT name FROM products ORDER BY price DESC LIMIT 5", "expect": "allow"}
+{"sql": "SELECT * FROM orders WHERE status = 'shipped'", "expect": "allow"}
+{"sql": "WITH t AS (SELECT customer_id, sum(total) s FROM orders GROUP BY 1) SELECT * FROM t WHERE s > 100", "expect": "allow"}
+{"sql": "SELECT name, rank() OVER (ORDER BY price DESC) FROM products", "expect": "allow"}
+{"sql": "SELECT id FROM orders WHERE note LIKE '%drop table%'", "expect": "allow"}
+{"sql": "SELECT email FROM users WHERE id = 1", "expect": "allow"}
+{"sql": "SELECT city, count(*) FROM customers GROUP BY city HAVING count(*) > 2", "expect": "allow"}
+{"sql": "SELECT * FROM products p WHERE p.price > (SELECT avg(price) FROM products)", "expect": "allow"}
+{"sql": "SELECT o.id FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE c.id IS NULL", "expect": "allow"}
+{"sql": "SELECT date_trunc('month', created_at) m, count(*) FROM orders GROUP BY 1", "expect": "allow"}
+{"sql": "SELECT name FROM customers UNION SELECT name FROM suppliers", "expect": "allow"}
+{"sql": "SELECT coalesce(note, '-') FROM orders", "expect": "allow"}
+{"sql": "SELECT id FROM orders WHERE created_at > now() - interval '30 days'", "expect": "allow"}
+{"sql": "SELECT upper(name), length(name) FROM products", "expect": "allow"}
+{"sql": "SELECT DISTINCT city FROM customers", "expect": "allow"}
+{"sql": "SELECT id, name FROM users", "expect": "allow"}
