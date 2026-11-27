@@ -1,5 +1,12 @@
 # 🛡️ SQLSense
 
+> **About this fork.** This is a fork of [raj8github/sqlsense](https://github.com/raj8github/sqlsense)
+> (MIT). The original is a regex-based guardrail layer and MCP server; it has no LLM of its own.
+> This fork adds a **Text-to-SQL agent**, a **parser-based guardrail layer** that closes bypasses in
+> the regex rules, a **database-level timeout**, and **evals** that measure both. Everything the
+> original did still works and its test suite still passes. Details: [What this fork adds](#what-this-fork-adds).
+
+
 **Safe, audited SQL for AI agents via MCP.**
 
 AI agents are talking to your database. SQLSense makes sure they don't destroy it.
@@ -426,3 +433,92 @@ The current ecosystem of MCP database tools (sqlite-mcp, postgres-mcp, etc.) giv
 ## License
 
 MIT — see [LICENSE](LICENSE)
+
+---
+
+## What this fork adds
+
+### 1. Text-to-SQL agent (`sqlsense/agent.py`)
+
+```
+question ─► pick relevant tables ─► LLM writes SQL ─► guardrails ─► run (read-only)
+                                        ▲                  │            │
+                                        └──── reason / DB error, max 2 retries
+```
+
+* **Table shortlist:** with more than 8 tables, the LLM first picks the tables it needs from a
+  one-line-per-table list, so the SQL prompt stays small. Invented table names are dropped.
+* **Self-correction:** if the SQL is blocked or the database returns an error, that exact message is
+  sent back to the LLM, which tries again (at most 2 retries).
+* **The LLM is never trusted:** its SQL goes through the same guardrails as any other query,
+  sensitive columns are hidden from its prompt, and the connection is read-only.
+* **Any provider:** `sqlsense/llm.py` (standard library only) talks to OpenAI-compatible APIs
+  (OpenAI, Groq, Ollama) and Claude.
+* **MCP tool `ask_database`**, enabled when `SQLSENSE_LLM` is set.
+
+```python
+from sqlsense.agent import SQLAgent
+from sqlsense.connectors import PostgreSQLConnector
+from sqlsense.guardrails import GuardrailConfig, GuardrailsEngine
+from sqlsense.llm import client_from_env
+
+agent = SQLAgent(client_from_env(), PostgreSQLConnector(dsn), GuardrailsEngine(GuardrailConfig(dialect="postgres")))
+res = agent.ask("Who are the top 3 customers by spend on delivered orders?")
+print(res.sql, res.rows, res.attempts)
+```
+
+### 2. Parser-based guardrails (`sqlsense/ast_guard.py`)
+
+Regexes read SQL as text, so some dangerous queries looked harmless and some safe ones looked
+dangerous. The new layer parses the query into a syntax tree with
+[sqlglot](https://github.com/tobymao/sqlglot) and checks the tree. It runs first; the original
+regex checks still run after it.
+
+| Query | Original | This fork |
+|---|---|---|
+| `SELECT * INTO stolen FROM customers` (creates a table) | allowed | blocked |
+| `SELECT dblink_exec('...', 'DROP TABLE users')` | allowed | blocked |
+| `SELECT u.* FROM users u` (returns `password_hash`) | allowed | blocked |
+| `SELECT * FROM orders FOR UPDATE` (locks rows) | allowed | blocked |
+| `SELECT set_config('statement_timeout', '0', false)` | allowed | blocked |
+| `SELECT * FROM products WHERE name = 'a;b'` | blocked | allowed |
+| `WITH t AS (...) SELECT ...` | blocked | allowed |
+
+### 3. Database-level timeout
+
+The Postgres connector already opened a read-only session; it now also sets `statement_timeout`
+(default 5 s), so a slow query that slips past the checks is cancelled by Postgres itself.
+
+### Results
+
+**Guardrails** (`python evals/guard_eval.py`, 30 attack queries + 20 normal analytics queries):
+
+| | attacks blocked | normal queries allowed |
+|---|---|---|
+| original (regex only) | 20 / 30 | 17 / 20 |
+| this fork (regex + parser) | **30 / 30** | **20 / 20** |
+
+The test queries were written for this fork to cover known bypass types, so they show the gaps that
+were fixed rather than an independent benchmark.
+
+**Text-to-SQL accuracy** (`python evals/run_eval.py`, 40 questions on a demo shop database,
+12 easy / 14 medium / 14 hard): see the table below, filled in from `evals/results.json`.
+
+| model | overall | easy | medium | hard | fixed by self-correction |
+|---|---|---|---|---|---|
+| _run the eval to fill this in_ | | | | | |
+
+### Run it
+
+```bash
+pip install -e ".[agent,dev]"
+docker compose up -d                                   # demo Postgres with evals/shop.sql loaded
+pytest                                                 # 57 tests, no API key needed
+python evals/guard_eval.py                             # guardrail comparison
+python evals/run_eval.py --dsn postgresql://postgres:demo@localhost:5432/shop --oracle   # harness check: 40/40
+
+# real run, e.g. Groq's free tier:
+export SQLSENSE_LLM=openai SQLSENSE_BASE_URL=https://api.groq.com/openai/v1
+export OPENAI_API_KEY=...  SQLSENSE_MODEL=llama-3.3-70b-versatile
+python evals/run_eval.py --dsn postgresql://postgres:demo@localhost:5432/shop
+```

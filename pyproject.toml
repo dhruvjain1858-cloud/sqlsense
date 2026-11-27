@@ -36,8 +36,9 @@ sqlserver  = ["pyodbc>=4.0"]
 snowflake  = ["snowflake-connector-python>=3.0"]
 duckdb     = ["duckdb>=0.9"]
 bigquery   = ["google-cloud-bigquery>=3.0"]
-all        = ["psycopg2-binary>=2.9", "mysql-connector-python>=8.0", "pyodbc>=4.0", "snowflake-connector-python>=3.0", "duckdb>=0.9", "google-cloud-bigquery>=3.0"]
-dev        = ["pytest>=7", "pytest-cov", "ruff", "mypy"]
+all        = ["sqlglot>=25", "psycopg2-binary>=2.9", "mysql-connector-python>=8.0", "pyodbc>=4.0", "snowflake-connector-python>=3.0", "duckdb>=0.9", "google-cloud-bigquery>=3.0"]
+agent      = ["sqlglot>=25", "psycopg2-binary>=2.9"]   # parser guardrail + Text-to-SQL agent (this fork)
+dev        = ["pytest>=7", "pytest-cov", "ruff", "mypy", "sqlglot>=25"]
 
 [project.scripts]
 sqlsense = "sqlsense.cli:main"

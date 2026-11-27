@@ -1,0 +1,10 @@
+# Demo database for the Text-to-SQL eval:  docker compose up -d
+services:
+  shop-db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: shop
+    ports: ["5432:5432"]
+    volumes:
+      - ./evals/shop.sql:/docker-entrypoint-initdb.d/shop.sql:ro
