@@ -71,6 +71,21 @@ TOOLS = [
 ]
 
 
+# Added in this fork: only listed when an LLM is configured (see sqlsense/llm.py).
+ASK_TOOL = {
+    "name": "ask_database",
+    "description": (
+        "Answer a question in plain English. SQLSense writes the SQL with its own LLM, "
+        "checks it with the guardrails, runs it read-only, and returns the SQL and the rows."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {"question": {"type": "string", "description": "e.g. 'top 5 customers by revenue'"}},
+        "required": ["question"],
+    },
+}
+
+
 class SQLSenseMCPServer:
     """
     MCP server wrapping a database with guardrails.
@@ -86,6 +101,7 @@ class SQLSenseMCPServer:
         agent_id: Optional[str] = "sqlsense-agent",
         db_name: Optional[str] = None,
         schema_cache_ttl_sec: float = 300,
+        llm=None,
     ):
         if connector:
             self.db = connector
@@ -104,6 +120,10 @@ class SQLSenseMCPServer:
         self._schema_cache: Optional[dict] = None
         self._schema_cache_ts: float = 0
         self._schema_cache_ttl_sec = schema_cache_ttl_sec
+        self.agent = None
+        if llm is not None:
+            from .agent import SQLAgent
+            self.agent = SQLAgent(llm, self.db, self.guardrails, audit=self.audit)
 
         if db_name:
             self.db_name = db_name
@@ -152,7 +172,7 @@ class SQLSenseMCPServer:
     # ── MCP handlers — tools ──────────────────────────────────────────────────
 
     def handle_list_tools(self) -> dict:
-        return {"tools": TOOLS}
+        return {"tools": TOOLS + ([ASK_TOOL] if self.agent else [])}
 
     def handle_call_tool(self, name: str, arguments: dict) -> dict:
         handlers = {
@@ -160,6 +180,7 @@ class SQLSenseMCPServer:
             "get_schema":    self._tool_get_schema,
             "explain_query": self._tool_explain_query,
             "get_audit_log": self._tool_get_audit_log,
+            "ask_database":  self._tool_ask_database,
         }
         handler = handlers.get(name)
         if not handler:
@@ -291,6 +312,18 @@ class SQLSenseMCPServer:
         lines += ["", "Results:", "```json",
                   json.dumps(result.rows[:100], indent=2, default=str), "```"]
         return self._text("\n".join(lines))
+
+    def _tool_ask_database(self, args: dict) -> dict:
+        if self.agent is None:
+            return self._error("ask_database needs an LLM. Set SQLSENSE_LLM and an API key.")
+        res = self.agent.ask(args.get("question", "").strip())
+        if not res.ok:
+            return self._error(res.error or "Could not answer the question.")
+        return self._text("\n".join([
+            f"SQL ({res.attempts} attempt{'s' if res.attempts > 1 else ''}):", "```sql", res.sql, "```",
+            res.explanation, "", "Results:", "```json",
+            json.dumps(res.rows[:100], indent=2, default=str), "```",
+        ]))
 
     def _tool_get_schema(self, args: dict) -> dict:
         table = args.get("table")

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 
@@ -47,7 +48,15 @@ def cmd_serve(args: argparse.Namespace) -> None:
     print(f"   Audit log  : {args.audit_log}", file=sys.stderr)
     print("", file=sys.stderr)
 
+    # Added in this fork: enable the ask_database tool when an LLM is configured.
+    llm = None
+    if os.environ.get("SQLSENSE_LLM"):
+        from .llm import client_from_env
+        llm = client_from_env()
+        print(f"   LLM        : {os.environ['SQLSENSE_LLM']} (ask_database enabled)", file=sys.stderr)
+
     server = SQLSenseMCPServer(
+        llm=llm,
         dsn=args.dsn,
         config=config,
         audit_path=args.audit_log,
